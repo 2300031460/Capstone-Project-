@@ -1,0 +1,110 @@
+{
+  "paired": [
+    {
+      "metric": "brier",
+      "model_a": "xgboost + isotonic",
+      "model_b": "StatsBomb xG",
+      "diff": 0.00047886326813492697,
+      "lo": 7.4603406864985695e-06,
+      "hi": 0.0009319935667836777,
+      "p_value": 0.046,
+      "significant": true,
+      "better": "B",
+      "n_boot": 1000,
+      "question": "does our model differ from the commercial reference?"
+    },
+    {
+      "metric": "brier",
+      "model_a": "xgboost + isotonic",
+      "model_b": "event-data only (no freeze frame)",
+      "diff": -0.0029167719593037045,
+      "lo": -0.0033676252069495317,
+      "hi": -0.0024149055693546344,
+      "p_value": 0.0,
+      "significant": true,
+      "better": "A",
+      "n_boot": 1000,
+      "question": "are freeze-frame features worth anything?"
+    },
+    {
+      "metric": "brier",
+      "model_a": "xgboost + isotonic",
+      "model_b": "baseline (distance+angle)",
+      "diff": -0.007861130181405065,
+      "lo": -0.008595741747406111,
+      "hi": -0.007062162015658996,
+      "p_value": 0.0,
+      "significant": true,
+      "better": "A",
+      "n_boot": 1000,
+      "question": "does the full model beat distance and angle?"
+    },
+    {
+      "metric": "brier",
+      "model_a": "logistic regression",
+      "model_b": "xgboost + isotonic",
+      "diff": -6.106470427333366e-05,
+      "lo": -0.0003850942194724562,
+      "hi": 0.000303669191330871,
+      "p_value": 0.788,
+      "significant": false,
+      "better": "tie",
+      "n_boot": 1000,
+      "question": "does gradient boosting beat logistic regression here?"
+    }
+  ],
+  "seed_stability": [
+    {
+      "metric": "brier",
+      "mean": 0.07051268309511377,
+      "std": 3.3134464923876875e-05,
+      "min": 0.07048717775205182,
+      "max": 0.07057066709394672
+    },
+    {
+      "metric": "log_loss",
+      "mean": 0.24961137090039487,
+      "std": 0.00010759626631135291,
+      "min": 0.2495010336661991,
+      "max": 0.2497515681837163
+    },
+    {
+      "metric": "ece",
+      "mean": 0.004920435866190295,
+      "std": 0.00034132109050368295,
+      "min": 0.00441831375515077,
+      "max": 0.005223823091350802
+    },
+    {
+      "metric": "auc",
+      "mean": 0.8118471773990665,
+      "std": 0.0002397551486883001,
+      "min": 0.8116699714896906,
+      "max": 0.8121555736706348
+    },
+    {
+      "metric": "cal_slope",
+      "mean": 0.9310087473324407,
+      "std": 0.001571051313567063,
+      "min": 0.9287509158430804,
+      "max": 0.9329309851479491
+    }
+  ],
+  "specialist": {
+    "metric": "brier",
+    "model_a": "specialist ensemble",
+    "model_b": "unified model",
+    "diff": 0.00039479949774960665,
+    "lo": 0.00014089866730975404,
+    "hi": 0.0006747186250183206,
+    "p_value": 0.0,
+    "significant": true,
+    "better": "B",
+    "n_boot": 1000
+  },
+  "benchmarks": {
+    "statsbomb_xg": "production commercial model, shipped with the data",
+    "event_data_only_ablation": "the same architecture without freeze-frame features -- the information position of published event-data xG models",
+    "soccer_xg_package": "NOT USED: the KU Leuven soccer_xg package pins a scikit-learn release with no Python 3.10 wheels, and building it from source fails on Windows. Installing it would require downgrading scikit-learn and breaking the rest of the pipeline. The event-data-only ablation occupies the same information position and is reported in its place."
+  }
+}

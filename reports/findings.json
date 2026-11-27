@@ -1,0 +1,98 @@
+{
+  "xgot": {
+    "n_on_target": 27331,
+    "mean_xg": 0.16487224337505318,
+    "mean_xgot": 0.3134630563374399,
+    "actual": 0.3137462954154623
+  },
+  "goalkeeping": {
+    "n_rated": 102,
+    "n_significant": 4,
+    "pct_significant": 3.9215686274509802,
+    "best_keeper": "Keylor Navas Gamboa",
+    "best_goals_prevented": 8.66544292285107
+  },
+  "matches": {
+    "n_matches": 1516,
+    "mean_abs_rank_change": 2.2560975609756095,
+    "max_pts_over_xpts": 14.789270545618805,
+    "min_pts_over_xpts": -22.06852057132761
+  },
+  "finishing": {
+    "n_players": 426,
+    "tau2": 0.0,
+    "variance_ratio": 0.9966865327623995,
+    "pct_significant": 5.868544600938967,
+    "median_shrink": 0.0,
+    "n_significant": 25,
+    "n_significant_fdr": 0,
+    "n_significant_bonferroni": 0,
+    "reliability": {
+      "n_players": 241,
+      "correlation": 0.0747006144760347,
+      "spearman": 0.025594115428140326,
+      "spearman_brown": 0.13901660326574697
+    }
+  },
+  "cross_league": {
+    "mean_brier_penalty_pct": -1.800302003748926,
+    "max_brier_penalty_pct": -0.9590422758718173,
+    "mean_cal_slope": 1.0064084760577798
+  },
+  "domain_transfer": [
+    {
+      "model": "men's club -> international",
+      "brier": 0.07250474294742643,
+      "within_brier": 0.07645941242303429,
+      "brier_penalty_pct": -5.172246751946626,
+      "cal_slope": 0.9870639317637057
+    },
+    {
+      "model": "men's club -> women's",
+      "brier": 0.07924492118501072,
+      "within_brier": 0.07944100947356551,
+      "brier_penalty_pct": -0.24683509166639908,
+      "cal_slope": 0.9550664363877669
+    },
+    {
+      "model": "women's -> men's club",
+      "brier": 0.0710700917377597,
+      "within_brier": 0.0714331731000044,
+      "brier_penalty_pct": -0.5082811619419317,
+      "cal_slope": 1.0490685136888123
+    },
+    {
+      "model": "women's -> men's international",
+      "brier": 0.07324833047140603,
+      "within_brier": 0.07645941242303429,
+      "brier_penalty_pct": -4.199720936726544,
+      "cal_slope": 1.0040182234317954
+    }
+  ],
+  "recalibration": [
+    {
+      "source": "big4",
+      "target": "womens",
+      "n_recalibration_matches": 254,
+      "brier_raw": 0.07896789368226989,
+      "brier_recalibrated": 0.07895339176202618,
+      "brier_recovered_pct": 0.018364324496311944,
+      "slope_raw": 0.9590794063714773,
+      "slope_recalibrated": 1.021332447532841,
+      "ece_raw": 0.006499364020936092,
+      "ece_recalibrated": 0.0058614491950837126
+    },
+    {
+      "source": "big4",
+      "target": "intl",
+      "n_recalibration_matches": 62,
+      "brier_raw": 0.07035979088145194,
+      "brier_recalibrated": 0.07064606092656082,
+      "brier_recovered_pct": -0.4068659692170089,
+      "slope_raw": 1.00137324157306,
+      "slope_recalibrated": 1.0673960579935693,
+      "ece_raw": 0.008162786542876723,
+      "ece_recalibrated": 0.015729351424389977
+    }
+  ]
+}

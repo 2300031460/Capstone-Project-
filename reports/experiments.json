@@ -1,0 +1,58 @@
+{
+  "pressure": {
+    "n_buckets_tested": 13,
+    "max_abs_z_across_states": 1.4137952461466694,
+    "bonferroni_critical_z": 2.8905115606917393,
+    "any_state_significant_uncorrected": false,
+    "any_state_significant": false,
+    "high_pressure_shots": 2444,
+    "high_pressure_z": -0.04313141590345243,
+    "high_pressure_obs_minus_exp": -0.5435175177020142,
+    "xg_per_shot_winning": 0.12379381950386253,
+    "xg_per_shot_losing": 0.08213219007726787,
+    "selection_gap_pct": 50.72509254580994
+  },
+  "matched_transfer": {
+    "mean_brier_diff": -3.944239256505865e-05,
+    "mean_pct": -0.053736420688223104,
+    "mean_slope_other": 1.0341254887577176
+  },
+  "learning_curve": {
+    "data_gain_2k_to_28k": 0.0036861651221289093,
+    "feature_gain_at_max": 0.0029839668475011155
+  },
+  "gender_matched": [
+    {
+      "comparison": "men's intl -> women's intl",
+      "source": "men's international",
+      "target": "women's international",
+      "n_source": 7863,
+      "n_target": 4786,
+      "source_years": "2018-2024",
+      "target_years": "2019-2025",
+      "brier": 0.07469585298868377,
+      "within_brier": 0.07345567781742837,
+      "brier_penalty_pct": 1.6883312605702294,
+      "ece": 0.008624540526907453,
+      "cal_slope": 1.0552237187840234,
+      "auc": 0.829252638202169,
+      "within_auc": 0.8245372940656508
+    },
+    {
+      "comparison": "women's intl -> men's intl",
+      "source": "women's international",
+      "target": "men's international",
+      "n_source": 4786,
+      "n_target": 7863,
+      "source_years": "2019-2025",
+      "target_years": "2018-2024",
+      "brier": 0.07540526850924319,
+      "within_brier": 0.07645941242303429,
+      "brier_penalty_pct": -1.3786973773205882,
+      "ece": 0.01235364912642917,
+      "cal_slope": 0.8685632254971553,
+      "auc": 0.8275010046727131,
+      "within_auc": 0.8226255446902063
+    }
+  ]
+}

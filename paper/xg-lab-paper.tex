@@ -1,0 +1,936 @@
+% =====================================================================
+%  Features or Data? Quantifying What Improves an Expected Goals Model
+%
+%  IEEE format (IEEEtran, two-column conference style).
+%
+%  OVERLEAF SETUP
+%    1. New Project -> Blank Project, then paste this whole file in.
+%    2. Create a folder called "figures" and upload the ten PNGs.
+%    3. Compile with pdfLaTeX. IEEEtran.cls and IEEEtran.bst ship with
+%       Overleaf, so nothing else needs installing.
+%
+%  For a journal submission instead of a conference one, change
+%  \documentclass[conference]{IEEEtran} to \documentclass[journal]{IEEEtran}.
+%
+%  FIGURES expected in figures/:
+%    calibration.png          freeze_frame_effect.png   shap_importance.png
+%    pitch_xg.png             learning_curve.png        transfer_matched.png
+%    transfer.png             pressure.png              xt_grid.png
+%    deserved_table.png
+%
+%  Every \includegraphics is wrapped in \safefig, so the document still
+%  compiles with figures missing -- you get a labelled grey box.
+% =====================================================================
+
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{siunitx}
+\usepackage{url}
+
+\sisetup{
+  detect-all,
+  group-separator      = {,},   % 79,083 rather than 79 083
+  group-digits         = integer, % never split the decimal part
+  group-minimum-digits = 4,
+  table-number-alignment = center
+}
+\graphicspath{{figures/}{./}}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+% Degrade gracefully when a figure has not been uploaded yet.
+%
+% \IfFileExists does NOT consult \graphicspath, so the figures/ prefix has to
+% be tested explicitly -- testing the bare name alone reports every figure as
+% missing even when it is sitting in figures/. The placeholder runs the name
+% through \detokenize because underscores in a filename are subscripts in
+% text mode and would otherwise raise "Missing $ inserted".
+\newcommand{\safefig}[2]{%
+  \IfFileExists{figures/#1}{\includegraphics[width=#2]{#1}}{%
+    \IfFileExists{#1}{\includegraphics[width=#2]{#1}}{%
+      \fbox{\parbox[c][2.6cm][c]{#2}{\centering\footnotesize
+        \texttt{\detokenize{#1}}\par\smallskip
+        \textcolor{gray}{(upload this figure)}}}}}%
+}
+
+\begin{filecontents*}{xglab.bib}
+@inproceedings{eggels2016,
+  author    = {Eggels, Harm and van Elk, Ruud and Pechenizkiy, Mykola},
+  title     = {Explaining Soccer Match Outcomes with Goal Scoring Opportunities Predictive Analytics},
+  booktitle = {Proc. Machine Learning and Data Mining for Sports Analytics (MLSA), ECML/PKDD},
+  year      = {2016}
+}
+@inproceedings{lucey2014,
+  author    = {Lucey, Patrick and Bialkowski, Alina and Monfort, Mathew and Carr, Peter and Matthews, Iain},
+  title     = {Quality vs Quantity: Improved Shot Prediction in Soccer using Strategic Features from Spatiotemporal Data},
+  booktitle = {Proc. MIT Sloan Sports Analytics Conf.},
+  year      = {2014}
+}
+@article{anzer2021,
+  author  = {Anzer, Gabriel and Bauer, Pascal},
+  title   = {A Goal Scoring Probability Model for Shots Based on Synchronized Positional and Event Data in Football (Soccer)},
+  journal = {Frontiers in Sports and Active Living},
+  volume  = {3},
+  pages   = {624475},
+  year    = {2021}
+}
+@inproceedings{robberechts2020,
+  author    = {Robberechts, Pieter and Davis, Jesse},
+  title     = {How Data Availability Affects the Ability to Learn Good {xG} Models},
+  booktitle = {Proc. Machine Learning and Data Mining for Sports Analytics (MLSA)},
+  publisher = {Springer},
+  year      = {2020}
+}
+@article{mead2023,
+  author  = {Mead, James and O'Hare, Anthony and McMenemy, Paul},
+  title   = {Expected goals in football: Improving model performance and demonstrating value},
+  journal = {PLOS ONE},
+  volume  = {18},
+  number  = {4},
+  pages   = {e0282295},
+  year    = {2023}
+}
+@inproceedings{cavus2022,
+  author    = {{\c{C}}avu{\c{s}}, Mustafa and Biecek, Przemys{\l}aw},
+  title     = {Explainable expected goal models for performance analysis in football analytics},
+  booktitle = {Proc. IEEE Int. Conf. Data Science and Advanced Analytics (DSAA)},
+  year      = {2022}
+}
+@article{davis2024,
+  author  = {Davis, Jesse and Robberechts, Pieter},
+  title   = {Biases in Expected Goals Models Confound Finishing Ability},
+  journal = {arXiv:2401.09940},
+  year    = {2024}
+}
+@inproceedings{decroos2019,
+  author    = {Decroos, Tom and Bransen, Lotte and Van Haaren, Jan and Davis, Jesse},
+  title     = {Actions Speak Louder than Goals: Valuing Player Actions in Soccer},
+  booktitle = {Proc. ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining},
+  year      = {2019}
+}
+@article{pappalardo2019,
+  author  = {Pappalardo, Luca and Cintia, Paolo and Rossi, Alessio and Massucco, Emanuele and Ferragina, Paolo and Pedreschi, Dino and Giannotti, Fosca},
+  title   = {A public data set of spatio-temporal match events in soccer competitions},
+  journal = {Scientific Data},
+  volume  = {6},
+  pages   = {236},
+  year    = {2019}
+}
+@article{bassek2025,
+  author  = {Bassek, Manuel and Rein, Robert and Weber, Hendrik and Memmert, Daniel},
+  title   = {An integrated dataset of spatiotemporal and event data in elite soccer},
+  journal = {Scientific Data},
+  volume  = {12},
+  pages   = {195},
+  year    = {2025}
+}
+@article{brier1950,
+  author  = {Brier, Glenn W.},
+  title   = {Verification of Forecasts Expressed in Terms of Probability},
+  journal = {Monthly Weather Review},
+  volume  = {78},
+  number  = {1},
+  pages   = {1--3},
+  year    = {1950}
+}
+@article{benjamini1995,
+  author  = {Benjamini, Yoav and Hochberg, Yosef},
+  title   = {Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing},
+  journal = {J. Royal Statistical Society: Series B},
+  volume  = {57},
+  number  = {1},
+  pages   = {289--300},
+  year    = {1995}
+}
+@inproceedings{chen2016,
+  author    = {Chen, Tianqi and Guestrin, Carlos},
+  title     = {{XGBoost}: A Scalable Tree Boosting System},
+  booktitle = {Proc. ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining},
+  year      = {2016}
+}
+@inproceedings{lundberg2017,
+  author    = {Lundberg, Scott M. and Lee, Su-In},
+  title     = {A Unified Approach to Interpreting Model Predictions},
+  booktitle = {Advances in Neural Information Processing Systems (NeurIPS)},
+  year      = {2017}
+}
+@misc{singh2019,
+  author = {Singh, Karun},
+  title  = {Introducing Expected Threat ({xT})},
+  year   = {2019},
+  note   = {[Online]. Available: https://karun.in/blog/expected-threat.html}
+}
+\end{filecontents*}
+
+\begin{document}
+
+\title{Features or Data? Quantifying What Improves an\\
+Expected Goals Model, and What It Cannot Support}
+
+% The {} before each bracketed placeholder is deliberate. A line beginning
+% with "[" immediately after "\\" is parsed as \\[length]; LaTeX then tries
+% to read the placeholder text as a number and aborts at \maketitle.
+\author{\IEEEauthorblockN{[AUTHOR NAME]}
+\IEEEauthorblockA{\textit{[DEPARTMENT]} \\
+\textit{[INSTITUTION]} \\
+{}[CITY, COUNTRY] \\
+{}[EMAIL]}
+}
+
+\maketitle
+
+% =====================================================================
+\begin{abstract}
+Expected goals models are usually reported with one AUC on one
+competition. That establishes the model ranks shots sensibly, and
+nothing about whether it has learned football or learned a league. We
+trained an xG model on \num{79083} shots from \num{3105} matches across
+22 competitions of StatsBomb open data and asked what actually improves
+it, and whether the player metrics built on top of it survive. The
+calibrated model reaches a Brier score of \num{0.0704}
+(\SI{95}{\percent} CI \num{0.0685}--\num{0.0724}), within \num{0.0005}
+of StatsBomb's production values while being markedly better
+calibrated: expected calibration error \num{0.0033} against
+\num{0.0097}. Three results follow. Features beat data, and not
+narrowly: freeze-frame information about defender and goalkeeper
+positions is worth \num{0.0029} Brier (\SI{95}{\percent} CI
+\num{0.0024}--\num{0.0034}, $p<0.001$), and an event-data-only model
+trained on \num{28000} shots is beaten by a freeze-frame model trained
+on \num{5000}. Hold training-set size constant and the penalty for
+training outside the target league falls to \SI{-0.05}{\percent}; an
+era-matched men's-to-women's comparison finds penalties inside
+\SI{1.7}{\percent} either way. Game state changes which shots teams
+take -- chance quality runs \SI{50.7}{\percent} higher when winning --
+and not whether a shot of given quality is converted ($z=-0.04$). The
+metrics fare worse. Across 426 players the spread in goals minus
+expected goals is \SI{99.6}{\percent} of what binomial variance alone
+produces, split-half reliability is $r=0.077$, and none survives
+correction for multiple comparisons. Two further results are reported
+because they usually get dropped: boosting does not beat logistic
+regression ($p=0.788$), and per-shot-type specialist models are
+significantly worse than one unified model.
+\end{abstract}
+
+\begin{IEEEkeywords}
+expected goals, football analytics, probability calibration, domain
+transfer, expected threat, sports analytics
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+
+A football match produces about 2.7 goals. That is a very small sample
+of a ninety-minute performance, and it is why a team can create the
+better chances all afternoon and lose. Expected goals swaps the
+scoreline for something less noisy: the probability each shot becomes a
+goal, summed over the shots a team actually took.
+
+The idea is standard now. So is the way it gets evaluated. Train on one
+competition, test on held-out shots from that same competition, report
+an AUC. That establishes the model ranks shots sensibly and nothing
+else. It says nothing about whether the model would survive a move to
+another league, whether its probabilities can be trusted once you start
+adding them up, or whether the player rankings people build on top of
+it carry any signal.
+
+Those three questions are the subject here rather than the afterthought:
+
+\begin{enumerate}
+  \item \textbf{What improves an xG model -- richer features, or more
+  matches?} There is a budget attached to this question. A club or a
+  researcher can buy another season of event data, or richer data on
+  the season they already own. We put both on the same axis and measure
+  them.
+  \item \textbf{Does an xG model travel?} League to league, club to
+  international, men's to women's -- with the two confounds that
+  usually spoil such comparisons taken out.
+  \item \textbf{Do the metrics built on xG survive?} Finishing skill,
+  measured as goals minus expected goals, is the most widely reported
+  derived statistic in the field. We test whether it is measurable at
+  all.
+\end{enumerate}
+
+Every comparison below carries a confidence interval from a bootstrap
+that resamples whole matches. That sounds like housekeeping. It is not.
+Two of our results are differences a point estimate would have called
+meaningful and the interval exposes as noise, and one runs in the
+opposite direction from the one we expected before we controlled for
+data volume.
+
+% =====================================================================
+\section{Related Work}
+
+Modern shot-quality modelling begins with a negative observation: shot
+location on its own is a weak predictor. Lucey et al. \cite{lucey2014}
+showed on a full season of tracking data that defender proximity, game
+phase and the pattern of play in the ten seconds before a shot all
+carry signal past position. Eggels et al. \cite{eggels2016} set out the
+aggregation problem we build on directly -- estimate the probability of
+each scoring opportunity, then integrate those probabilities into an
+expected match outcome.
+
+Later work has mostly confirmed that richer spatial information helps.
+Anzer and Bauer \cite{anzer2021} fit an XGBoost model to \num{105627}
+Bundesliga shots using features derived from synchronised positional
+and event data, and report the strongest published accuracy for a shot
+model of its kind. Mead et al. \cite{mead2023} push the feature space a
+different way, adding team and player ability terms.
+
+Two papers shaped this design more than the rest. Robberechts and Davis
+\cite{robberechts2020} ask how much data an xG model needs and whether
+league-specific models help. They find that a complex model may need up
+to five seasons, and that restricting training to recent or same-league
+data does not improve accuracy meaningfully. We extend that along an
+axis they did not test -- gender -- and, more importantly, we separate
+the domain effect from the data-volume effect. Run naively, their
+design and ours both confound the two.
+
+Davis and Robberechts \cite{davis2024} argue that comparing a player's
+goals with their cumulative xG is a broken measure of finishing
+ability, for three reasons: outcome variance at realistic sample sizes,
+the inclusion of shots that ought to be excluded, and biases inside the
+xG model itself. Our finishing analysis is an independent replication
+of their central claim on different data and with a different
+estimator.
+
+For explanation we follow \c{C}avu\c{s} and Biecek \cite{cavus2022},
+who apply SHAP \cite{lundberg2017} to an xG model trained on
+\num{315430} shots and aggregate the attributions to team and player
+level. For valuing what happens before the shot we use SPADL and the
+action-value framework of Decroos et al. \cite{decroos2019}, with the
+grid formulation of expected threat \cite{singh2019}.
+
+% =====================================================================
+\section{Data}
+
+We use StatsBomb open data throughout, for one reason: it is the only
+freely available source that ships a \emph{freeze frame} with every
+shot -- the position of every visible player, goalkeeper included, at
+the instant the ball is struck. That single field is what makes the
+central experiment of this paper possible.
+
+The two obvious alternatives cannot support it. The Wyscout release of
+Pappalardo et al. \cite{pappalardo2019} covers a full season of seven
+competitions and is larger than what we use, but its events carry no
+player positions at all. The recent DFL release of Bassek et al.
+\cite{bassek2025} does pair synchronised positional and event data and
+is the better source in principle -- at seven matches, it is far too
+small to train on. Freeze frames at scale are, for now, specific to
+StatsBomb.
+
+\begin{table*}[!t]
+\centering
+\caption{The Corpus. Freeze Frames Are Present for \SI{99.1}{\percent}
+of Men's Club Shots}
+\label{tab:data}
+\begin{tabular}{lrrl}
+\toprule
+Group & Shots & Matches & Competitions \\
+\midrule
+Men's club (2015/16)   & \num{37888} & \num{1517} & La Liga, Premier League, Serie A, Ligue 1 \\
+Men's international    & \num{7863}  & \num{314}  & World Cup, Euro, Copa Am\'erica, AFCON \\
+Women's                & \num{33332} & \num{1274} & Liga F, NWSL, WSL, and six others \\
+\midrule
+Total                  & \num{79083} & \num{3105} & 22 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:data} summarises the corpus. One design choice deserves
+attention. All four men's leagues come from the \emph{same} 2015/16
+season, which fixes era, data provider and annotation standard and
+leaves the league as the only varying factor -- a control that is
+rarely available. Because of it, our cross-league comparison varies the
+league and nothing else.
+
+For the possession analysis in Section~\ref{sec:xt} we also convert the
+full event stream of the men's club matches into SPADL actions using
+\texttt{socceraction} \cite{decroos2019}: \num{3043560} actions across
+\num{294305} possessions.
+
+\subsection{Penalties}
+Penalties are held out of training and scored separately at their
+measured conversion rate of \num{0.750} ($n=400$). They have no
+meaningful geometry, and at that base rate they otherwise dominate the
+whole high-xG region and flatter every calibration statistic in the
+paper.
+
+% =====================================================================
+\section{Method}
+
+\subsection{Features}
+
+Three families. \emph{Geometry}: distance to goal, the angle subtended
+at the ball by the two goalposts (cosine rule, which stays defined for
+shots taken from the goal line), lateral offset, and a handful of
+transforms. \emph{Freeze frame}: opponents inside the triangle formed
+by the ball and the two posts, distance to the nearest opponent,
+opponents within two and five yards, and four goalkeeper terms --
+distance to the ball, distance off the goal line, lateral offset from
+centre, and distance from the straight line joining ball to goal
+centre. \emph{Context}: body part, play pattern, shot technique, and
+game state (score difference, minutes elapsed).
+
+The freeze-frame family is the one most public xG models leave out, and
+the one this paper is largely about.
+
+\subsection{Evaluation}
+
+xG estimates a probability, so we score it as a probability forecast:
+Brier score \cite{brier1950} and log loss as primary metrics, expected
+calibration error over ten quantile bins, and the slope and intercept
+of a logistic regression of outcomes on predicted log-odds. Slope one
+with intercept zero is a perfectly calibrated forecast; slope below one
+means the predictions are too extreme. AUC is a secondary ranking
+check.
+
+We deliberately do not report precision, recall or $F_1$. Those metrics
+need a decision threshold, and only \SI{1.8}{\percent} of shots receive
+an xG above \num{0.5}. Threshold there and the model labels almost
+every shot ``no goal'': \SI{91.2}{\percent} accuracy, $F_1$ of
+\num{0.223}, recall of \num{0.133}. Those numbers describe the
+threshold, not the model. We compute them once, in
+Table~\ref{tab:threshold}, purely to document the failure, because they
+are still widely reported in applied work.
+
+\begin{table}[!t]
+\centering
+\caption{Why Classification Metrics Do Not Apply Here}
+\label{tab:threshold}
+\begin{tabular}{lr}
+\toprule
+Quantity at threshold $0.5$ & Value \\
+\midrule
+Shots predicted positive & 689 of \num{37488} \\
+Accuracy                 & \num{0.912} \\
+Precision                & \num{0.689} \\
+Recall                   & \num{0.133} \\
+$F_1$                    & \num{0.223} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The model is not broken. A fixed threshold simply cannot be applied to
+a \SI{9.5}{\percent} base-rate probability forecast.
+
+\subsection{Validation and Uncertainty}
+
+All folds are \texttt{GroupKFold} on match identity. Two shots from the
+same match share conditions, teams and often the same passage of play.
+A random row-level split leaks that information across the train/test
+boundary and inflates every score in the paper.
+
+Uncertainty comes from a \emph{clustered} bootstrap: we resample whole
+matches with replacement, never individual shots. This matters more
+than it looks. On synthetic data with a realistic match-level random
+effect, ignoring the clustering understates the standard error by
+roughly \SI{30}{\percent}. Model comparisons use a \emph{paired}
+bootstrap, scoring both models on the identical resample at every
+replicate so the shared difficulty of each replicate cancels. Comparing
+two separately computed intervals -- the common practice -- is much
+less powerful, and overlapping marginal intervals do not imply a
+non-significant difference.
+
+Hyperparameters were fixed a priori from published defaults and never
+adjusted in response to an evaluation result. We apply no resampling:
+SMOTE and class weighting both distort predicted probabilities, and
+calibration is our primary metric. Missing freeze-frame values go to
+XGBoost \cite{chen2016} as \texttt{NaN} and are routed natively rather
+than imputed, since a shot with no freeze frame was never observed to
+have any particular defender count.
+
+% =====================================================================
+\section{Results}
+
+\subsection{Model Comparison}
+
+\begin{table*}[!t]
+\centering
+\caption{Out-of-Fold Performance, Grouped by Match, on \num{37488}
+Non-Penalty Shots. Intervals Are a Clustered Bootstrap Over Matches
+(\num{1000} Replicates)}
+\label{tab:models}
+\begin{tabular}{lS[table-format=1.5]cS[table-format=1.4]S[table-format=1.3]S[table-format=1.4]}
+\toprule
+Model & {Brier} & {\SI{95}{\percent} CI} & {ECE} & {Cal.\ slope} & {AUC} \\
+\midrule
+Baseline (distance $+$ angle) & 0.07827 & [0.0762, 0.0803] & 0.0111 & 1.000 & 0.7491 \\
+Event data only               & 0.07333 & [0.0713, 0.0754] & 0.0048 & 0.925 & 0.7901 \\
+Logistic regression           & 0.07035 & [0.0684, 0.0723] & 0.0045 & 0.987 & 0.8141 \\
+XGBoost $+$ isotonic          & 0.07041 & [0.0685, 0.0724] & 0.0033 & 1.029 & 0.8125 \\
+\midrule
+\textit{StatsBomb xG (reference)} & 0.06993 & [0.0680, 0.0720] & 0.0097 & 1.031 & 0.8155 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\safefig{calibration.png}{0.86\textwidth}
+\caption{Left: reliability diagram against StatsBomb's production
+values. Right: the distribution of predicted xG, which is why a
+\num{0.5} threshold cannot work -- only \SI{1.8}{\percent} of shots
+land above it.}
+\label{fig:calibration}
+\end{figure*}
+
+Table~\ref{tab:models} gives the comparison. Our calibrated model sits
+within \num{0.0005} Brier of StatsBomb's production values. The paired
+bootstrap says that residual gap is real but marginal
+($+\num{0.00048}$, \SI{95}{\percent} CI $[+\num{0.00001},
++\num{0.00093}]$, $p=0.046$).
+
+On calibration the ordering flips, and by a wider margin. Our ECE is
+\num{0.0033} against StatsBomb's \num{0.0097}. Our predictions sum to
+\num{3574} goals against \num{3569} actually scored; the StatsBomb
+values sum to \num{3433} and undershoot the real total by
+\SI{3.8}{\percent}. Fig.~\ref{fig:calibration} shows both curves. Any
+application that aggregates xG into match or season totals -- which is
+most of them -- cares about calibration, and a model marginally worse
+at ranking but materially better calibrated is the better instrument
+for that job.
+
+The results are stable. Refit under five random seeds, the Brier
+standard deviation is \num{0.00003} and the AUC standard deviation
+\num{0.00024}.
+
+\subsection{Features Beat Data}
+\label{sec:features}
+
+\begin{figure}[!t]
+\centering
+\safefig{learning_curve.png}{\columnwidth}
+\caption{Brier score against training-set size, with and without
+freeze-frame features. Bands are $\pm 1$ standard deviation over three
+seeds. The curves never converge: event-only data at \num{28000} shots
+is matched by freeze-frame data at \num{5000}.}
+\label{fig:lc}
+\end{figure}
+
+\begin{table}[!t]
+\centering
+\caption{The Learning Curve Behind Fig.~\ref{fig:lc}, Averaged Over
+Three Seeds on a Fixed Held-Out Quarter of the Corpus}
+\label{tab:lc}
+\begin{tabular}{rS[table-format=1.5]S[table-format=1.5]S[table-format=1.5]}
+\toprule
+Shots & {Event only} & {Freeze frames} & {Gap} \\
+\midrule
+\num{2000}  & 0.07686 & 0.07428 & 0.00258 \\
+\num{5000}  & 0.07644 & 0.07282 & 0.00363 \\
+\num{10000} & 0.07505 & 0.07203 & 0.00302 \\
+\num{20000} & 0.07382 & 0.07098 & 0.00283 \\
+\num{28000} & 0.07358 & 0.07060 & 0.00298 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+This is the paper's central result. Dropping the freeze-frame family
+costs \num{0.00292} Brier (\SI{95}{\percent} CI $[\num{0.00241},
+\num{0.00337}]$, $p<0.001$) and \num{2.2} AUC points.
+
+Table~\ref{tab:lc} converts that into something a practitioner can act
+on. An event-only model trained on \num{28000} shots reaches
+\num{0.07358}. A freeze-frame model reaches \num{0.07282} with
+\num{5000}. A \num{5.6}-fold data advantage is not enough to close the
+feature gap, and across the whole range we can test, the two curves
+never meet.
+
+\begin{figure*}[!t]
+\centering
+\begin{minipage}{0.53\textwidth}
+  \centering
+  \safefig{freeze_frame_effect.png}{\textwidth}
+\end{minipage}\hfill
+\begin{minipage}{0.42\textwidth}
+  \centering
+  \safefig{shap_importance.png}{0.9\textwidth}
+\end{minipage}
+\caption{Left: conversion against the number of opponents between ball
+and goal, and predicted against observed conversion by distance band.
+Right: mean absolute SHAP contribution, in log-odds. Four of the top
+five features come from the freeze frame.}
+\label{fig:features}
+\end{figure*}
+
+The SHAP attributions point the same way. Ranked by mean absolute
+contribution in log-odds, the top five features are defensive
+congestion inside the shot cone (\num{0.53}), goalkeeper distance to
+the ball (\num{0.36}), shooting angle (\num{0.26}), distance to the
+nearest opponent (\num{0.24}) and goalkeeper distance off his line
+(\num{0.15}). Plain distance to goal -- the feature most introductory
+treatments of xG are built around -- comes seventh, at \num{0.076}.
+Fig.~\ref{fig:features} shows the ranking alongside the raw effect:
+shots with nobody between ball and goal convert at
+\SI{44.1}{\percent}, and with three or more defenders in the way, at
+\SI{4.3}{\percent}.
+
+\begin{figure*}[!t]
+\centering
+\safefig{pitch_xg.png}{0.82\textwidth}
+\caption{Mean predicted xG by pitch location beside the observed goal
+rate, on a grid of \num{24} by \num{18} cells. Cells with fewer than
+\num{15} shots are suppressed. The model reproduces the spatial
+structure without being given location bins.}
+\label{fig:pitch}
+\end{figure*}
+
+Fig.~\ref{fig:pitch} is a sanity check rather than a finding: the
+predicted and observed surfaces agree cell by cell, which is what a
+well-calibrated model should look like when you slice it spatially.
+
+The practical reading is blunt. For a fixed budget, richer data on
+fewer matches beats plainer data on more.
+
+\subsection{Transfer}
+
+\begin{table}[!t]
+\centering
+\caption{Cross-League Transfer With Training-Set Size Held Constant at
+\num{5000} Shots Per Side, Averaged Over Three Seeds}
+\label{tab:transfer}
+\begin{tabular}{lS[table-format=1.5]S[table-format=1.5]S[table-format=+1.5]}
+\toprule
+Target league & {Elsewhere} & {Within} & {Difference} \\
+\midrule
+La Liga        & 0.07562 & 0.07514 & +0.00048 \\
+Ligue 1        & 0.07662 & 0.07579 & +0.00083 \\
+Premier League & 0.07462 & 0.07531 & -0.00069 \\
+Serie A        & 0.06658 & 0.06735 & -0.00078 \\
+\midrule
+Mean           & & & -0.00004 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\begin{minipage}{0.47\textwidth}
+  \centering
+  \safefig{transfer_matched.png}{\textwidth}
+\end{minipage}\hfill
+\begin{minipage}{0.50\textwidth}
+  \centering
+  \safefig{transfer.png}{\textwidth}
+\end{minipage}
+\caption{Left: cross-league transfer with training size equalised.
+Right: the unmatched leave-one-league-out comparison, and calibration
+slope under domain transfer. The unmatched version appears to favour
+out-of-league training; that advantage is data volume, not domain.}
+\label{fig:transfer}
+\end{figure*}
+
+Run naively, leave-one-league-out transfer appears to show that
+training \emph{outside} the target league beats training inside it.
+That is an artefact. The out-of-league model sees three leagues and
+roughly three times as many shots, so the comparison confounds domain
+with data volume -- and the same confound is latent in any
+leave-one-out design.
+
+Table~\ref{tab:transfer} removes it by giving both sides exactly
+\num{5000} training shots. The mean penalty for training out-of-league
+falls to $-\num{0.00004}$ Brier, or \SI{-0.05}{\percent}. Nothing. Mean
+calibration slope on transfer is \num{1.034}. Within the top five
+European leagues, an xG model appears to learn football rather than a
+league. Fig.~\ref{fig:transfer} puts the matched and unmatched versions
+side by side.
+
+\subsubsection{Gender, With the Era Confound Removed}
+A direct men's-club-to-women's comparison is not interpretable on this
+corpus, and it is worth saying plainly why. Our men's club data is
+2015/16; our women's data spans 2018--2025. The two do not overlap at
+all, so any difference mixes gender with a three- to nine-year gap in
+tactics and in how the data was collected.
+
+Restricting both sides to \emph{international} tournaments over an
+overlapping period fixes era and competition type and leaves gender as
+the varying factor. A model trained on men's international football
+(\num{7863} shots, 2018--2024) and applied to women's international
+football (\num{4786} shots, 2019--2025) loses \SI{1.69}{\percent} Brier
+against a within-domain model, at a calibration slope of \num{1.055}.
+Run the other way, the transferred model is \SI{1.38}{\percent}
+\emph{better} than the within-domain reference, at a slope of
+\num{0.869}. Both penalties are small. Whatever an xG model learns from
+the geometry of a shot looks to be largely shared across the men's and
+women's games.
+
+\subsection{Game State Changes Selection, Not Conversion}
+
+\begin{table}[!t]
+\centering
+\caption{Conversion Is Flat Across Game States; Chance Quality Is Not.
+$z$ Is Observed Minus Expected Goals Divided by the Exact
+Poisson-Binomial Standard Deviation}
+\label{tab:pressure}
+\begin{tabular}{lrS[table-format=1.4]S[table-format=4.1]rS[table-format=+1.2]}
+\toprule
+State & Shots & {xG/shot} & {Exp.} & Act. & {$z$} \\
+\midrule
+Winning          & \num{9024}  & 0.1238 & 1117.1 & \num{1143} & +0.92 \\
+Level            & \num{18000} & 0.0888 & 1597.5 & \num{1589} & -0.24 \\
+Losing           & \num{10464} & 0.0821 &  859.4 &  \num{837} & -0.87 \\
+\midrule
+Losing, 80'$+$   & \num{2444}  & 0.0824 &  201.5 &  \num{201} & -0.04 \\
+All other shots  & \num{35044} & 0.0962 & 3372.5 & \num{3368} & -0.09 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\safefig{pressure.png}{0.86\textwidth}
+\caption{Left: deviation from expected conversion in each game state,
+in luck-only standard deviations. Nothing clears the dashed
+significance bounds. Right: mean chance quality by game state, which
+differs sharply.}
+\label{fig:pressure}
+\end{figure*}
+
+Chances are supposedly harder to convert under pressure. It is a
+testable claim, and Table~\ref{tab:pressure} tests it. For shots taken
+while losing in the 80th minute or later -- about as close to a
+pressure condition as observational data offers -- the model expects
+\num{201.5} goals and \num{201} were scored: $z=-0.04$. Across all
+thirteen game-state buckets the largest $|z|$ is \num{1.41}, which
+clears neither a nominal \SI{5}{\percent} threshold nor a Bonferroni
+correction for the thirteen tests.
+
+What does change, and sharply, is which shots teams take. Chance
+quality when winning averages \num{0.1238} xG per shot against
+\num{0.0821} when losing: teams that are ahead take chances worth
+\SI{50.7}{\percent} more. Teams chasing a game shoot from worse
+positions, and they do not miss more from equivalent ones.
+Fig.~\ref{fig:pressure} shows both halves.
+
+Two things follow. A ``pressure'' term does not belong in an xG model,
+because nothing is left for it to explain. And the flatness is itself
+evidence that the model measures chance quality rather than quietly
+absorbing game context.
+
+\subsection{Possession Value}
+\label{sec:xt}
+
+Everything above is shot-centric, which leaves the pass that created
+the chance uncredited. We fit an expected threat grid \cite{singh2019}
+on the \num{3043560} SPADL actions, solving
+
+\begin{equation}
+xT(z) \;=\; s(z)\,g(z) \;+\; m(z)\sum_{z'} T(z \to z')\, xT(z')
+\end{equation}
+
+\noindent by fixed-point iteration, where $s$ and $m$ are the
+probabilities of shooting or moving from cell $z$, $g$ the probability
+a shot from $z$ scores, and $T$ the move transition matrix. Grid values
+run from \num{0.017} in a team's own defensive third to \num{0.284} in
+front of goal.
+
+\begin{figure*}[!t]
+\centering
+\safefig{xt_grid.png}{0.9\textwidth}
+\caption{Left: the fitted expected threat surface. Right: one goal
+decomposed action by action, with cumulative threat on the vertical
+axis. The single largest increase is a cross, not the shot.}
+\label{fig:xt}
+\end{figure*}
+
+The model validates: possessions in the top decile of accumulated
+threat end in a goal \SI{6.7}{\percent} of the time, against
+\SI{0.28}{\percent} in the bottom decile. Fig.~\ref{fig:xt} shows the
+surface and one reconstructed goal.
+
+One caveat is worth recording, because it is easy to get wrong. Raw
+accumulated xT is a \emph{volume} measure. Rank by it and the leaders
+on our corpus are ball-playing centre-backs and deep midfielders who
+make thousands of low-value progressive passes. Restricting to actions
+that end in the final third produces a ranking that matches football
+intuition -- Messi, Neymar, \"Ozil, F\`abregas, Di Mar\'ia. Both
+quantities are legitimate. Only the second means chance creation.
+
+\subsection{Finishing Skill Is Not Measurable}
+
+\begin{table}[!t]
+\centering
+\caption{Finishing Ability Across a Full Season of Four Leagues}
+\label{tab:finishing}
+\begin{tabular}{lr}
+\toprule
+Quantity & Value \\
+\midrule
+Players with 30$+$ non-penalty shots & 426 \\
+Observed variance $\div$ pure-chance variance & \num{0.9957} \\
+Estimated population skill variance $\tau^2$ & \num{0.0} \\
+Split-half reliability $r$ & \num{0.077} \\
+Significant at \SI{5}{\percent}, uncorrected & 23 (\SI{5.4}{\percent}) \\
+Surviving Benjamini--Hochberg FDR & 0 \\
+Surviving Bonferroni & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Under the null that a player finishes exactly as the model expects,
+their goal count is Poisson-binomial with variance $\sum_j p_j(1-p_j)$
+over their shots. That is the exact amount of goals-minus-xG an average
+finisher accumulates by luck, and it is computable rather than
+estimated.
+
+Table~\ref{tab:finishing} sets it against what we observe. The
+population spread in per-shot finishing is \SI{99.6}{\percent} of the
+pure-chance spread. A method-of-moments estimate of the population
+variance of true finishing skill returns zero, so every
+empirical-Bayes shrunk rating collapses to the mean. Split-half
+reliability is $r=\num{0.077}$: a player's finishing in one random half
+of their shots barely predicts the other half.
+
+The multiple-comparison result is the one to sit with. Testing 426
+players at \SI{5}{\percent} throws up 23 apparent significant
+finishers, almost exactly the 21 that chance alone predicts. After
+Benjamini--Hochberg \cite{benjamini1995} or Bonferroni correction,
+\emph{none} survive. That includes Su\'arez, Higua\'in, Bale,
+Ibrahimovi\'c, Griezmann and Ag\"uero, in a season where Su\'arez won
+the Pichichi with 40 league goals.
+
+This is not evidence that finishing ability does not exist. It is
+evidence that one season of data cannot detect it -- a different claim,
+and a more useful one. It replicates Davis and Robberechts
+\cite{davis2024} on independent data with a different estimator.
+
+\subsection{Where the Table Lies}
+
+\begin{figure}[!t]
+\centering
+\safefig{deserved_table.png}{\columnwidth}
+\caption{Actual league points against deserved points for all 82
+team-seasons. Labelled clubs are the seven largest gaps. Toulouse sits
+furthest below the diagonal.}
+\label{fig:deserved}
+\end{figure}
+
+Summing shot xG into match outcome probabilities gives a deserved
+points total per team, and the gap against real points is a direct
+measure of how much a season's table owes to finishing variance.
+Across the four leagues the table misplaces a team by \num{2.2}
+positions on average. The extreme case is Toulouse, who finished 17th
+in Ligue 1 on 39 points from chances worth \num{61.5} -- third place --
+and survived relegation on the final day. Fig.~\ref{fig:deserved} plots
+every team-season.
+
+\subsection{Two Negative Results}
+
+Both of these would normally be cut from a paper. Both are informative.
+
+\subsubsection{Gradient Boosting Does Not Beat Logistic Regression Here}
+The paired difference is $-\num{0.00006}$ Brier (\SI{95}{\percent} CI
+$[-\num{0.00039}, +\num{0.00030}]$, $p=\num{0.788}$). With interaction
+terms engineered in -- distance $\times$ angle, inverse distance, log
+distance -- the problem is close to linear in the log-odds and the
+extra capacity buys nothing. Any reported gain from boosting on this
+task deserves an interval before anyone believes it.
+
+\subsubsection{Specialist Models Are Worse Than One Unified Model}
+Training separate models for headers (\num{6115} shots), free kicks
+(\num{1749}) and open-play footed shots (\num{29624}) gives a Brier of
+\num{0.07081} against \num{0.07041} unified: a difference of
+$+\num{0.00039}$ (\SI{95}{\percent} CI $[+\num{0.00014},
++\num{0.00067}]$, $p<0.001$). The free-kick subset is far too small to
+support its own model, and the unified model gains from sharing
+geometry across shot types.
+
+% =====================================================================
+\section{Discussion}
+
+The two halves of this paper point in opposite directions. That
+contrast is the point.
+
+The \emph{model} is more robust than the field's evaluation practice
+would lead you to expect. It transfers between leagues at no measurable
+cost once data volume is controlled. It transfers between men's and
+women's international football at under \SI{2}{\percent}. It survives a
+fifty-percent shift in the chance quality teams select. It is stable
+across seeds to the fifth decimal. Whatever an xG model learns from
+shot geometry generalises well.
+
+The \emph{metrics} built on it do not. The most widely reported derived
+statistic in football analytics -- goals minus expected goals as a
+measure of finishing -- is indistinguishable from noise over a full
+season of four leagues. Every club ranking strikers this way, and every
+article calling a player clinical on the strength of a positive number,
+is ranking luck.
+
+The features-versus-data result has a direct practical reading. If the
+choice is between another season of event data and freeze-frame or
+tracking data on the season you already have, take the second: our
+\num{5.6}-fold data advantage did not close the gap that defender and
+goalkeeper positions open.
+
+For researchers, the methodological point travels well beyond football.
+Two of our results changed sign or significance once we controlled the
+confound and computed an interval. The naive transfer comparison looked
+like evidence that out-of-league training helps; it was evidence that
+more data helps. Boosting looked better than logistic regression on the
+point estimate; the interval says it is a tie.
+
+% =====================================================================
+\section{Limitations}
+
+The club corpus is a single season, so league effects cannot be fully
+separated from season-specific effects. The men's club and women's
+corpora do not overlap in time, which is why the gender comparison is
+restricted to international football and rests on smaller samples
+(\num{4786} and \num{7863} shots).
+
+Some competitions in StatsBomb's open data have incomplete match
+coverage -- Marseille appears in 27 matches, Caen in 29 -- so their
+season aggregates are not comparable with teams that have a full 38.
+Event data does not capture off-ball movement or build-up beyond what
+the freeze frame records at the instant of the shot. Expected threat as
+implemented here is a grid model: it values locations, not situations,
+and knows nothing about who is on the ball or where the defenders are.
+
+Our freeze-frame result is a statement about StatsBomb's annotation.
+Whether the same gain holds for freeze frames derived automatically
+from broadcast tracking, which are noisier, is untested.
+
+% =====================================================================
+\section{Conclusion}
+
+We trained an expected goals model on \num{79083} shots and used it to
+ask what actually improves such a model and what it can support.
+
+Freeze-frame features are worth more than a \num{5.6}-fold increase in
+training data. Once data volume is controlled, an xG model transfers
+between leagues at no measurable cost, and between men's and women's
+international football at under \SI{2}{\percent}. Game state changes
+which shots teams take by \SI{50.7}{\percent} and changes conversion
+not at all. And no player among 426 is a measurably better finisher
+than average once the multiple-comparison problem is handled honestly.
+
+The model generalises. The metric people build on it does not. Both
+halves of that sentence needed a confidence interval to establish, and
+the field would be better off reporting them as a matter of course.
+
+\section*{Reproducibility}
+
+The full pipeline -- ingestion, features, models, evaluation, transfer
+experiments and figures -- is released at \url{[REPOSITORY URL]}, with
+pinned dependency versions and 35 tests. No StatsBomb data is
+redistributed; the ingestion stage downloads it directly. Match data is
+\copyright{} StatsBomb, used under the StatsBomb Public Data User
+Agreement, which requires attribution and restricts commercial use.
+
+\section*{Acknowledgment}
+
+[ACKNOWLEDGEMENTS]
+
+\bibliographystyle{IEEEtran}
+\bibliography{xglab}
+
+\end{document}

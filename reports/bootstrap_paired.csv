@@ -1,0 +1,5 @@
+metric,model_a,model_b,diff,lo,hi,p_value,significant,better,n_boot,question
+brier,xgboost + isotonic,StatsBomb xG,0.00047886326813492697,7.4603406864985695e-06,0.0009319935667836777,0.046,True,B,1000,does our model differ from the commercial reference?
+brier,xgboost + isotonic,event-data only (no freeze frame),-0.0029167719593037045,-0.0033676252069495317,-0.0024149055693546344,0.0,True,A,1000,are freeze-frame features worth anything?
+brier,xgboost + isotonic,baseline (distance+angle),-0.007861130181405065,-0.008595741747406111,-0.007062162015658996,0.0,True,A,1000,does the full model beat distance and angle?
+brier,logistic regression,xgboost + isotonic,-6.106470427333366e-05,-0.0003850942194724562,0.000303669191330871,0.788,False,tie,1000,does gradient boosting beat logistic regression here?

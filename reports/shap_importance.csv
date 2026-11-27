@@ -1,0 +1,60 @@
+feature,mean_abs_shap
+num__cone_congestion,0.53112817
+num__gk_dist_to_shot,0.36229548
+num__angle,0.25987074
+num__nearest_opponent_dist,0.23675881
+num__gk_dist_off_line,0.15491389
+num__is_header,0.14615849
+num__distance,0.07551373
+num__x_dist,0.07397063
+num__gk_dist_to_shot_line,0.07298342
+cat__technique_Normal,0.070847675
+num__score_diff,0.061650574
+num__dist_x_angle,0.060040828
+num__y_offset,0.058909327
+num__match_minute,0.049750116
+num__gk_lateral_offset,0.04632009
+num__angle_deg,0.0459189
+num__under_pressure,0.03977577
+num__opponents_within_5,0.036877315
+cat__body_part_Right Foot,0.032444246
+num__one_on_one,0.026246661
+num__is_free_kick,0.024347227
+num__inv_distance,0.024341866
+num__first_time,0.023366518
+num__aerial_won,0.021691296
+cat__body_part_Head,0.021092245
+cat__technique_Half Volley,0.016938563
+num__teammates_in_cone,0.016784698
+num__open_goal,0.016494906
+num__log_distance,0.014446478
+cat__play_pattern_From Free Kick,0.013583873
+num__opponents_within_2,0.013218414
+num__is_home,0.011723606
+cat__play_pattern_From Corner,0.010534688
+cat__technique_Lob,0.010195166
+num__opponents_in_cone,0.0064937584
+cat__body_part_Left Foot,0.0064334106
+num__is_winning,0.006072271
+cat__play_pattern_Regular Play,0.005798549
+cat__play_pattern_From Throw In,0.0044991905
+cat__shot_type_Open Play,0.0035070677
+cat__shot_type_Free Kick,0.0031342187
+num__is_losing,0.002562315
+cat__play_pattern_From Counter,0.0023990066
+cat__play_pattern_From Goal Kick,0.002278364
+num__is_second_half,0.0022385533
+num__gk_in_cone,0.001438455
+cat__technique_Volley,0.0012032375
+num__is_central,0.00091174466
+num__is_late,0.0009083394
+cat__technique_Overhead Kick,0.00044200508
+cat__technique_Diving Header,0.0
+cat__shot_type_infrequent_sklearn,0.0
+cat__body_part_Other,0.0
+num__gk_present,0.0
+cat__play_pattern_From Keeper,0.0
+cat__play_pattern_From Kick Off,0.0
+num__follows_dribble,0.0
+cat__play_pattern_Other,0.0
+cat__technique_Backheel,0.0
